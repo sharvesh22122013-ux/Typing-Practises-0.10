@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Typing Speed Test</title>
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("typetest-theme"); } catch (e) {}
+    if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<style>
+  :root {
+    --blue: #1a73e8;
+    --blue-dark: #1558b0;
+    --green: #1e9e5a;
+    --green-bg: #d7f3e3;
+    --red: #d93025;
+    --red-bg: #fbd8d5;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --tab-active: #e8f0fe;
+    --cur: #cfe0fc;
+    --overlay: rgba(255,255,255,.82);
+    --btn: #1a73e8;
+    --btn-hover: #1558b0;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --blue: #6ea8fe;
+    --blue-dark: #8ab4f8;
+    --green: #4ade80;
+    --green-bg: rgba(34,197,94,.22);
+    --red: #ff7b72;
+    --red-bg: rgba(248,81,73,.25);
+    --ink: #e5e7eb;
+    --muted: #9aa3b2;
+    --line: #2c3544;
+    --bg: #0f141c;
+    --card: #1a212c;
+    --tab-active: #1f2e4a;
+    --cur: #2b4170;
+    --overlay: rgba(15,20,28,.85);
+    --btn: #3b82f6;
+    --btn-hover: #2f6fd6;
+    color-scheme: dark;
+  }
+  body, header, .card, .tab, .rbox { transition: background-color .2s, color .2s, border-color .2s; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  header {
+    background: var(--card); border-bottom: 1px solid var(--line);
+    padding: 14px 24px; display: flex; align-items: center; gap: 10px;
+  }
+  header .logo { font-weight: 800; font-size: 1.25rem; color: var(--blue); }
+  header .logo span { color: var(--ink); font-weight: 600; }
+  main { max-width: 960px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-size: 1.7rem; margin: 0 0 6px; }
+  p.sub { color: var(--muted); margin: 0 0 22px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(16,24,40,.05);
+  }
+
+  .tabs { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+  .tab {
+    flex: 1; min-width: 140px; text-align: center; cursor: pointer;
+    background: var(--card); border: 2px solid var(--line); border-radius: 12px;
+    padding: 12px 10px; font-weight: 600; font-size: 1rem; color: var(--ink);
+    transition: .15s;
+  }
+  .tab small { display: block; font-weight: 400; color: var(--muted); font-size: .78rem; margin-top: 2px; }
+  .tab:hover { border-color: var(--blue); }
+  .tab.active { border-color: var(--blue); background: var(--tab-active); color: var(--blue-dark); }
+
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+    padding: 6px 0; margin-bottom: 16px;
+  }
+  .stat { text-align: center; padding: 12px 6px; border-right: 1px solid var(--line); }
+  .stat:last-child { border-right: 0; }
+  .stat b { display: block; font-size: 1.9rem; line-height: 1.1; }
+  .stat small { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; }
+
+  .bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .25s linear; }
+
+  .passage-wrap { position: relative; padding: 22px 26px; cursor: text; }
+  .passage {
+    height: 168px; overflow: hidden; position: relative;
+    font-family: "Courier New", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 1.35rem; line-height: 2.1rem; color: #9aa3b2;
+    user-select: none; scroll-behavior: smooth;
+  }
+  .passage span { border-radius: 3px; }
+  .passage span.ok  { color: var(--ink); background: var(--green-bg); }
+  .passage span.bad { color: var(--red); background: var(--red-bg); }
+  .passage span.cur { background: var(--cur); box-shadow: inset 0 -3px 0 var(--blue); color: var(--ink); }
+  .overlay {
+    position: absolute; inset: 0; background: var(--overlay);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 600; color: var(--blue-dark); border-radius: 14px; font-size: 1.05rem;
+    pointer-events: none; transition: opacity .15s;
+  }
+  .passage-wrap.focused .overlay { opacity: 0; }
+  #hidden { position: absolute; opacity: 0; width: 1px; height: 1px; left: 0; top: 0; }
+
+  .actions { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; color: var(--muted); font-size: .9rem; gap: 10px; flex-wrap: wrap; }
+  button.btn {
+    background: var(--btn); color: #fff; border: 0; border-radius: 10px;
+    padding: 10px 20px; font-size: .95rem; font-weight: 600; cursor: pointer;
+  }
+  button.btn:hover { background: var(--btn-hover); }
+  button.btn.ghost { background: var(--card); color: var(--blue-dark); border: 2px solid var(--line); }
+  button.btn.ghost:hover { border-color: var(--blue); background: var(--card); }
+  #theme { margin-left: auto; background: var(--card); color: var(--ink); border: 2px solid var(--line); border-radius: 10px; padding: 7px 14px; font-size: .9rem; font-weight: 600; cursor: pointer; }
+  #theme:hover { border-color: var(--blue); }
+
+  /* results */
+  .results { display: none; padding: 30px 26px; text-align: center; margin-top: 18px; }
+  .results.show { display: block; }
+  .results h2 { margin: 0 0 4px; font-size: 1.5rem; }
+  .results .msg { color: var(--muted); margin-bottom: 22px; }
+  .big { font-size: 4rem; font-weight: 800; color: var(--blue); line-height: 1; }
+  .big small { display: block; font-size: .9rem; color: var(--muted); font-weight: 600; letter-spacing: .08em; margin-top: 6px; }
+  .rgrid { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 24px 0; }
+  .rbox { background: var(--bg); border-radius: 12px; padding: 14px 22px; min-width: 120px; }
+  .rbox b { font-size: 1.5rem; display: block; }
+  .rbox small { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
+  .best { color: var(--muted); margin-bottom: 18px; }
+
+  @media (max-width: 560px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stat:nth-child(2) { border-right: 0; }
+    .passage { font-size: 1.1rem; line-height: 1.9rem; height: 152px; }
+  }
+</style>
+</head>
+<body>
+<header><div class="logo">Type<span>Test</span></div><button id="theme" type="button" aria-label="Toggle dark mode"></button></header>
+
+<main>
+  <h1>Typing Speed Test</h1>
+  <p class="sub">Choose a test length, click the text and start typing. The timer starts with your first key.</p>
+
+  <div class="tabs" id="tabs">
+    <div class="tab active" data-min="1">1 Minute<small>Quick check</small></div>
+    <div class="tab" data-min="3">3 Minutes<small>Standard</small></div>
+    <div class="tab" data-min="5">5 Minutes<small>Endurance</small></div>
+  </div>
+
+  <div class="card stats" id="stats">
+    <div class="stat"><b id="sTime">1:00</b><small>Time left</small></div>
+    <div class="stat"><b id="sWpm">0</b><small>WPM</small></div>
+    <div class="stat"><b id="sAcc">100%</b><small>Accuracy</small></div>
+    <div class="stat"><b id="sErr">0</b><small>Errors</small></div>
+  </div>
+  <div class="bar"><i id="prog"></i></div>
+
+  <div class="card passage-wrap" id="wrap">
+    <div class="passage" id="passage"></div>
+    <div class="overlay">Click here or press any key to focus</div>
+    <textarea id="hidden" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+  </div>
+
+  <div class="actions">
+    <span>Backspace fixes mistakes · <b>Tab</b> restarts · Pasting is disabled</span>
+    <button class="btn ghost" id="restart">↻ New test</button>
+  </div>
+
+  <div class="card results" id="results">
+    <h2 id="rTitle">Test complete!</h2>
+    <div class="msg" id="rMsg"></div>
+    <div class="big"><span id="rWpm">0</span><small>WORDS PER MINUTE</small></div>
+    <div class="rgrid">
+      <div class="rbox"><b id="rAcc">0%</b><small>Accuracy</small></div>
+      <div class="rbox"><b id="rRaw">0</b><small>Gross WPM</small></div>
+      <div class="rbox"><b id="rErr">0</b><small>Total errors</small></div>
+      <div class="rbox"><b id="rChars">0</b><small>Characters</small></div>
+    </div>
+    <div class="best" id="rBest"></div>
+    <button class="btn" id="again">Take another test</button>
+  </div>
+</main>
+
+<script>
+(function () {
+  const PARAS = [
+    "Learning to type quickly is one of the most useful skills you can build. When your fingers know where every key is, your thoughts move straight to the screen without any pause. Practice a little each day, keep your wrists relaxed, and look at the words instead of your hands. Speed will follow accuracy, so focus on getting each letter right before trying to go faster.",
+    "The river wound its way through the valley, slow and wide, carrying fallen leaves toward the distant sea. Children played along the bank while their parents shared lunch under the old oak tree. A light breeze moved across the water, and for a moment everything felt calm and unhurried, as if the whole afternoon had agreed to last forever.",
+    "Every great project starts with a small idea and a willingness to try. You write a first draft, find the problems, and fix them one at a time. Over days and weeks the rough sketch becomes something solid. Nobody gets it perfect on the first attempt, and that is exactly why patience and steady effort matter more than raw talent.",
+    "In the early morning the market came alive with color and sound. Vendors arranged baskets of ripe fruit, fresh bread, and bunches of herbs, calling out prices to anyone who passed. The smell of coffee drifted between the stalls. By noon the narrow streets were crowded, yet everyone seemed to move together in a friendly, familiar rhythm.",
+    "Technology changes the way we work, learn, and talk to one another. A message can cross the world in a second, and a single computer can hold more books than any library of the past. Still, the tools are only as helpful as the people using them. Curiosity, care, and good habits will always matter more than any new device.",
+    "A healthy routine does not need to be complicated. Drink enough water, move your body, get plenty of sleep, and take short breaks from your screen. Small choices repeated every day add up to large changes over time. When you feel tired or stuck, a quick walk outside can clear your mind and bring back your focus.",
+    "The mountain trail climbed steadily through tall pine trees before opening onto a wide, rocky ridge. From the top, the whole countryside lay spread out below, with tiny villages, winding roads, and fields of gold and green. The hikers rested, shared snacks, and watched the clouds drift slowly across the bright sky above them.",
+    "Good writing is clear, simple, and honest. Choose short words when they work, cut anything that does not help the reader, and read your sentences aloud to hear how they sound. If a line feels awkward, rewrite it until it flows. Careful editing is not a sign of weakness; it is how every strong piece of writing is made."
+  ];
+
+  let minutes = 1, duration = 60;
+  let text = "", spans = [];
+  let typed = "", prevLen = 0;
+  let started = false, finished = false;
+  let startTime = 0, timerId = null;
+  let keystrokes = 0, errorKeys = 0;
+
+  const $ = id => document.getElementById(id);
+  const passageEl = $("passage"), hidden = $("hidden"), wrap = $("wrap");
+
+  function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  function buildText() {
+    let out = [];
+    while (out.join(" ").split(" ").length < 700) out = out.concat(shuffle(PARAS));
+    return out.join(" ");
+  }
+
+  function fmt(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+
+  function reset() {
+    clearInterval(timerId);
+    started = finished = false;
+    typed = ""; prevLen = 0; keystrokes = 0; errorKeys = 0;
+    duration = minutes * 60;
+    text = buildText();
+    passageEl.innerHTML = "";
+    spans = [];
+    const frag = document.createDocumentFragment();
+    for (const ch of text) { const s = document.createElement("span"); s.textContent = ch; spans.push(s); frag.appendChild(s); }
+    passageEl.appendChild(frag);
+    spans[0].className = "cur";
+    passageEl.scrollTop = 0;
+    hidden.value = ""; hidden.disabled = false;
+    $("sTime").textContent = fmt(duration);
+    $("sWpm").textContent = "0"; $("sAcc").textContent = "100%"; $("sErr").textContent = "0";
+    $("prog").style.width = "0";
+    $("results").classList.remove("show");
+    hidden.focus();
+  }
+
+  function correctCount() { let c = 0; for (let i = 0; i < typed.length; i++) if (typed[i] === text[i]) c++; return c; }
+  function wrongNow() { let c = 0; for (let i = 0; i < typed.length; i++) if (typed[i] !== text[i]) c++; return c; }
+  function elapsed() { return started ? (Date.now() - startTime) / 1000 : 0; }
+
+  function liveStats() {
+    const e = Math.max(elapsed(), 1);
+    $("sWpm").textContent = Math.round((correctCount() / 5) / (e / 60));
+    $("sAcc").textContent = (keystrokes ? Math.round((1 - errorKeys / keystrokes) * 100) : 100) + "%";
+    $("sErr").textContent = errorKeys;
+  }
+
+  function tick() {
+    const left = duration - elapsed();
+    $("sTime").textContent = fmt(left);
+    $("prog").style.width = Math.min(100, (elapsed() / duration) * 100) + "%";
+    liveStats();
+    if (left <= 0) finish();
+  }
+
+  function startTimer() {
+    started = true; startTime = Date.now();
+    timerId = setInterval(tick, 250);
+  }
+
+  function paint(from, to) {
+    const lo = Math.max(0, Math.min(from, to) - 1), hi = Math.min(spans.length - 1, Math.max(from, to) + 1);
+    for (let i = lo; i <= hi; i++) {
+      let c = "";
+      if (i < typed.length) c = typed[i] === text[i] ? "ok" : "bad";
+      else if (i === typed.length) c = "cur";
+      spans[i].className = c;
+    }
+    const cur = spans[Math.min(typed.length, spans.length - 1)];
+    const lineH = parseFloat(getComputedStyle(passageEl).lineHeight);
+    const line = Math.floor(cur.offsetTop / lineH);
+    passageEl.scrollTop = Math.max(0, (line - 1) * lineH);
+  }
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    clearInterval(timerId);
+    hidden.disabled = true;
+    const secs = Math.min(Math.max(elapsed(), 1), duration);
+    const mins = secs / 60;
+    const net = Math.round((correctCount() / 5) / mins);
+    const gross = Math.round((typed.length / 5) / mins);
+    const acc = keystrokes ? Math.round((1 - errorKeys / keystrokes) * 100) : 0;
+    $("rWpm").textContent = net;
+    $("rAcc").textContent = acc + "%";
+    $("rRaw").textContent = gross;
+    $("rErr").textContent = errorKeys;
+    $("rChars").textContent = typed.length;
+    $("rMsg").textContent = net >= 60 ? "Excellent speed!" : net >= 40 ? "Nice work — above average!" : net >= 25 ? "Good start. Keep practicing!" : "Every expert started here. Keep going!";
+    $("rTitle").textContent = (finished && typed.length >= text.length) ? "You finished the whole text!" : "Time's up!";
+    try {
+      const key = "typetest-best-" + minutes;
+      const prev = +localStorage.getItem(key) || 0;
+      if (net > prev) { localStorage.setItem(key, net); $("rBest").textContent = "🏆 New personal best for the " + minutes + "-minute test!"; }
+      else $("rBest").textContent = "Personal best (" + minutes + " min): " + prev + " WPM";
+    } catch (e) { $("rBest").textContent = ""; }
+    $("sWpm").textContent = net;
+    $("results").classList.add("show");
+    $("results").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  hidden.addEventListener("input", e => {
+    if (finished) return;
+    let val = hidden.value;
+    if (val.length > text.length) { val = val.slice(0, text.length); hidden.value = val; }
+    const old = typed.length;
+    if (val.length > old && !started) startTimer();
+    if (val.length > old) {
+      // count each newly added char as a keystroke
+      for (let i = old; i < val.length; i++) {
+        keystrokes++;
+        if (val[i] !== text[i]) errorKeys++;
+      }
+    }
+    typed = val;
+    paint(old, typed.length);
+    liveStats();
+    if (typed.length >= text.length) finish();
+  });
+
+  hidden.addEventListener("paste", e => e.preventDefault());
+  hidden.addEventListener("keydown", e => {
+    if (e.key === "Enter") e.preventDefault();
+    // block moving the caret so typing always stays at the end
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) e.preventDefault();
+  });
+  hidden.addEventListener("focus", () => wrap.classList.add("focused"));
+  hidden.addEventListener("blur", () => { if (!finished) wrap.classList.remove("focused"); });
+  wrap.addEventListener("click", () => hidden.focus());
+  document.addEventListener("keydown", e => {
+    if (e.key === "Tab") { e.preventDefault(); reset(); return; }
+    if (document.activeElement !== hidden && !finished && e.key.length === 1) hidden.focus();
+  });
+
+  $("tabs").addEventListener("click", e => {
+    const t = e.target.closest(".tab"); if (!t) return;
+    document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+    t.classList.add("active");
+    minutes = +t.dataset.min;
+    reset();
+  });
+  $("restart").addEventListener("click", reset);
+  $("again").addEventListener("click", () => { window.scrollTo({ top: 0, behavior: "smooth" }); reset(); });
+
+  const themeBtn = $("theme");
+  function applyThemeLabel() {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+    themeBtn.textContent = dark ? "☀️ Light mode" : "🌙 Dark mode";
+  }
+  themeBtn.addEventListener("click", () => {
+    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("typetest-theme", next); } catch (e) {}
+    applyThemeLabel();
+    if (!finished) hidden.focus();
+  });
+  applyThemeLabel();
+
+  reset();
+})();
+</script>
+</body>
+</html>
